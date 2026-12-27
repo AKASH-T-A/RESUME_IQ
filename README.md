@@ -1,6 +1,12 @@
 # ResumeIQ
 
-Local, single-user resume analysis. The landing page doubles as the analyzer. Open **How it works** for the feature overview. Use **Dashboard** for totals and recent activity, or **History** to reopen a saved report.
+The landing page doubles as the analyzer. Open **How it works** for the feature overview. Use **Dashboard** for totals and recent activity, or **History** to reopen a saved report.
+
+## Vercel
+
+Deploy the repository root using Vite. The Python function in api/analyze.py serves POST /api/analyze. In Vercel project settings, set GEMINI_API_KEY as a server-side secret in each intended environment and redeploy. Never save secrets in .env.example. Keep deployment protection enabled for private demos. Public access can consume your Gemini quota.
+
+Hosted uploads are limited to 4 MB. Hosted reports are returned in the final stream event and stored only in the current browser's local storage for that domain. Clearing site data removes the history. Avoid shared browsers. Extracted text and the job description are sent to Gemini. The SQLite instructions below apply only to local use.
 
 ## Start on Windows
 

@@ -1,0 +1,12 @@
+.env*
+.venv
+.git
+tmp*
+__pycache__
+backend/__pycache__
+*.sqlite*
+*.pdf
+preview.png
+test_workflow.py
+node_modules
+dist

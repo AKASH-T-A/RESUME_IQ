@@ -2,7 +2,7 @@ import {useEffect,useState,useRef,type FormEvent} from 'react'
 import {createRoot} from 'react-dom/client'
 import {motion} from 'framer-motion'
 import {Layers, ScanLine, LayoutDashboard, History, CircleHelp, Sparkles, FileText, BriefcaseBusiness, ArrowUp, ArrowRight, LockKeyhole, X, Check, Activity, BrainCircuit, ListChecks, Route, LoaderCircle, ChevronRight, CircleAlert, Plus} from 'lucide-react'
-import {analyze,request,type Summary,type Report,type Progress} from './api'
+import {analyze,request,hosted,limitMB,type Summary,type Report,type Progress} from './api'
 import {lazy,Suspense} from 'react'
 import './style.css'
 
@@ -64,7 +64,7 @@ function Analyzer(){
  const input=useRef<HTMLInputElement>(null),status=useRef<HTMLDivElement>(null)
  function select(f?:File){
   if(!f||busy)return
-  const invalid=!/\.pdf$/i.test(f.name)||f.type!=='application/pdf'?'Select a PDF resume.':!f.size||f.size>5242880?'Select a non-empty PDF up to 5 MB.':''
+  const invalid=!/\.pdf$/i.test(f.name)||f.type!=='application/pdf'?'Select a PDF resume.':!f.size||f.size>limitMB*1024*1024?'Select a non-empty PDF up to '+limitMB+' MB.':''
   setError(invalid);setFile(invalid?undefined:f);setProgress([])
  }
  async function submit(e:FormEvent<HTMLFormElement>){
@@ -95,7 +95,7 @@ function Analyzer(){
       <div className="paper"><i/><i/><div><span/><span/><span/></div><b>{file?<Check/>:<ArrowUp/>}</b></div>
       <strong>{file?file.name:'Drag & drop your resume'}</strong>
       <div>{file?(file.size/1024).toFixed(1)+' KB · ':'or '}<em>{file?'Replace PDF':'browse files'}</em></div>
-      <small>PDF only &nbsp;•&nbsp; Max 5 MB</small>
+      <small>PDF only &nbsp;•&nbsp; Max {limitMB} MB</small>
      </button>
     </div>
     <div>
@@ -149,7 +149,7 @@ function App(){
   <dialog className="panel" ref={help}><button aria-label="Close" className="float-right" onClick={()=>help.current?.close()}><X/></button>
    <h2>How it works</h2><p>Upload a text-based PDF, enter a role and paste the job description. Select Analyze Resume to run four agents.</p>
    {tasks.map(([name,desc,Icon])=><div key={name} className="mt-5"><h2><Icon/>{name}</h2><p>{desc}</p></div>)}
-   <p>Gemini receives extracted text and job details. Remove sensitive information first. Anyone with access to this local app can view saved reports in History.</p>
+   <p>Gemini receives extracted text and job details. Remove sensitive information first. {hosted?'Reports are saved in this browser on this domain. Clear site data to remove them.':'Anyone with access to this local app can view saved reports in History.'}</p>
   </dialog>
  </>
 }

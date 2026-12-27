@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 import uuid
 from contextlib import closing
@@ -14,9 +15,12 @@ from .agents import orchestrate
 from .ai import AnalysisError
 
 app = FastAPI(docs_url=None, redoc_url=None)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+HOSTED = os.getenv("RESUMEIQ_HOSTED") == "1" or os.getenv("VERCEL") == "1"
+if not HOSTED:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 DB = Path.home() / ".resumeiq" / "history.sqlite3"
-LIMIT = 5 * 1024 * 1024
+LIMIT_MB = 4 if HOSTED else 5
+LIMIT = LIMIT_MB * 1024 * 1024
 
 
 @app.middleware("http")
@@ -25,7 +29,9 @@ async def local_access(request: Request, call_next):
         if request.headers.get("x-resumeiq") != "1":
             return JSONResponse({"detail": "Use the ResumeIQ app."}, 403)
         if int(request.headers.get("content-length", "0")) > LIMIT + 100000:
-            return JSONResponse({"detail": "Upload a PDF up to 5 MB."}, 413)
+            return JSONResponse({"detail": f"Upload a PDF up to {LIMIT_MB} MB."}, 413)
+        if HOSTED and request.url.path != "/api/analyze":
+            return JSONResponse({"detail": "History is stored in your browser."}, 404)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Frame-Options"] = "DENY"
@@ -70,7 +76,7 @@ async def analyze(resume: UploadFile = File(), role: str = Form(), description: 
     pdf = await resume.read(LIMIT + 1)
     await resume.close()
     if len(pdf) > LIMIT:
-        raise HTTPException(413, "PDF exceeds 5 MB.")
+        raise HTTPException(413, f"PDF exceeds {LIMIT_MB} MB.")
 
     async def events():
         try:
@@ -78,10 +84,15 @@ async def analyze(resume: UploadFile = File(), role: str = Form(), description: 
                 if "report" in event:
                     report = event.pop("report")
                     event["id"] = uuid.uuid4().hex
-                    with closing(connect()) as db, db:
-                        db.execute("INSERT INTO reports VALUES (?, ?, ?, ?, ?, ?, ?)",
-                                   (event["id"], datetime.now(timezone.utc).isoformat(), filename,
-                                    role, description, report["gap"]["score"], json.dumps(report)))
+                    created = datetime.now(timezone.utc).isoformat()
+                    if HOSTED:
+                        event["report"] = dict(**report, id=event["id"], created=created, filename=filename,
+                                               role=role, description=description, score=report["gap"]["score"])
+                    else:
+                        with closing(connect()) as db, db:
+                            db.execute("INSERT INTO reports VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                       (event["id"], created, filename, role, description,
+                                        report["gap"]["score"], json.dumps(report)))
                 yield json.dumps(event) + "\n"
         except AnalysisError as exc:
             yield json.dumps({"error": str(exc)}) + "\n"
@@ -94,6 +105,6 @@ async def analyze(resume: UploadFile = File(), role: str = Form(), description: 
 
 
 dist = Path(__file__).resolve().parents[1] / "dist"
-if dist.is_dir():
+if not HOSTED and dist.is_dir():
     app.mount("/", StaticFiles(directory=dist, html=True))
 

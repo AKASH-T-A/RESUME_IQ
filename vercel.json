@@ -1,0 +1,9 @@
+{
+  "framework": "vite",
+  "functions": {
+    "api/analyze.py": {
+      "includeFiles": "backend/**",
+      "maxDuration": 300
+    }
+  }
+}

@@ -77,6 +77,16 @@ class Workflow(unittest.TestCase):
             self.assertEqual(post.call_count,2)
         self.assertEqual(self.client.get("/api/history").json(),[])
 
+    def test_hosted(self):
+        with patch.object(main, "HOSTED", True), patch("httpx.AsyncClient.post", side_effect=[
+            reply(x) for x in [PROFILE, JOB, PLAN]
+        ]):
+            event = self.run_pdf(sample())[-1]
+            self.assertEqual(event["report"]["score"], 71)
+            self.assertEqual(event["report"]["id"], event["id"])
+            self.assertFalse(main.DB.exists())
+            self.assertEqual(self.client.get("/api/history").status_code, 404)
+
     @unittest.skipUnless(os.getenv("BROWSER_TEST"),"optional browser test")
     def test_browser(self):
         from playwright.sync_api import sync_playwright
