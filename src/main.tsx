@@ -3,8 +3,10 @@ import {createRoot} from 'react-dom/client'
 import {motion} from 'framer-motion'
 import {Layers, ScanLine, LayoutDashboard, History, CircleHelp, Sparkles, FileText, BriefcaseBusiness, ArrowUp, ArrowRight, LockKeyhole, X, Check, Activity, BrainCircuit, ListChecks, Route, LoaderCircle, ChevronRight, CircleAlert, Plus} from 'lucide-react'
 import {analyze,request,type Summary,type Report,type Progress} from './api'
-import Results from './Results'
+import {lazy,Suspense} from 'react'
 import './style.css'
+
+const Results=lazy(()=>import('./Results'))
 
 const nav=[['Analyzer',ScanLine],['Dashboard',LayoutDashboard],['History',History]] as const
 const tasks=[
@@ -29,7 +31,8 @@ function Waves(){
      const k=j/45
      for(let x=0;x<length;x+=4.3){
       const t=x/length,y=143+95*t+Math.sin(t*6.9-1.4+k*2.5+side*.45)*55+(k-.5)*(113-45*t)+side*8
-      const a=(1-t**1.4)*(.17+.65*Math.pow(Math.cos(k*5+t*3),6))
+      const fade=Math.min(1,Math.max(0,(w/2-x-Math.min(270,w*.31))/170))
+      const a=fade*(1-t**1.4)*(.17+.65*Math.pow(Math.cos(k*5+t*3),6))
       ctx.fillStyle='rgba('+ (123+Math.round(60*k))+',95,255,'+a+')'
       ctx.beginPath();ctx.arc(x,y,.85,0,Math.PI*2);ctx.fill()
      }
@@ -153,7 +156,7 @@ function App(){
 function LoadReport({id}:{id:string}){
  const [report,set]=useState<Report>(),[error,fail]=useState('')
  useEffect(()=>{request('history/'+encodeURIComponent(id)).then(r=>r.json()).then(set).catch(e=>fail(e.message))},[id])
- return report?<Results report={report}/>:error?<p role="alert">{error}</p>:<LoaderCircle className="animate-spin mt-12"/>
+ return report?<Suspense fallback={<LoaderCircle className="animate-spin mt-12"/>}><Results report={report}/></Suspense>:error?<p role="alert">{error}</p>:<LoaderCircle className="animate-spin mt-12"/>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
 
